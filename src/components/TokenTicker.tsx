@@ -84,9 +84,10 @@ export default function TokenTicker() {
   if (copies % 2 !== 0) copies += 1; // keep it even
   const all: typeof items = [];
   for (let i = 0; i < copies; i++) all.push(...items);
-  // Constant-ish speed (~40px/s) regardless of how many items are on the track.
+  // Constant-ish speed (~80px/s — 2x the original ~40px/s) regardless of how
+  // many items are on the track.
   const trackHalf = (copies / 2) * items.length * estItemWidth;
-  const duration = Math.max(12, Math.round(trackHalf / 40));
+  const duration = Math.max(6, Math.round(trackHalf / 80));
 
   return (
     <div className="border-t border-zinc-800/60 bg-[#09090B] px-4 py-2 overflow-hidden">
