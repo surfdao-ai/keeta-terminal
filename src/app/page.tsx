@@ -237,8 +237,10 @@ export default function Home() {
   /** Set while a background unlock (passkey Face ID / Touch ID) is in flight. */
   const [restoring, setRestoring] = useState(false);
   /** Show the inline unlock prompt when signed in (session cookie) but the
-   * seed is not in memory and a vault exists on this device. */
-  const showUnlock = session != null && !seed && !restoring && Boolean(vault);
+   * seed is not in memory and a vault exists on this device. It stays up while
+   * the passkey prompt is in flight (restoring) too, so the app shell does not
+   * flash behind the OS prompt. */
+  const showUnlock = session != null && !seed && Boolean(vault);
   /** Passphrase typed into the unlock prompt (passkey vaults don't need one). */
   const [unlockPassphrase, setUnlockPassphrase] = useState('');
   const [unlockError, setUnlockError] = useState('');
@@ -278,19 +280,36 @@ export default function Home() {
 
 
   // Are we signed in? (the cookie decides; the seed never leaves the browser)
+  // The check has a timeout and a catch: the boot splash it gates must never
+  // hang, and a network failure falls back to the sign-in gate (which can
+  // still unlock the device vault) instead of stranding the visitor.
   useEffect(() => {
     let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) setSessionChecked(true);
+    }, 6000);
     void (async () => {
-      const r = await apiFetch('/api/auth/session');
+      let r: Response | null = null;
+      try {
+        r = await apiFetch('/api/auth/session');
+      } catch {
+        r = null;
+      }
       if (cancelled) return;
+      clearTimeout(timer);
       setSessionChecked(true);
-      if (r.ok) {
-        const j = await r.json();
-        setSession(j.address);
+      if (r?.ok) {
+        try {
+          const j = await r.json();
+          if (!cancelled) setSession(j.address);
+        } catch {
+          /* unreadable session — treated as signed out */
+        }
       }
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, []);
   /**
@@ -926,6 +945,21 @@ export default function Home() {
 
   const preset = PRESETS.find((x) => x.id === presetId)!;
   const cap = state?.cap;
+
+  // Boot: until the session check has resolved, the app does not know whether
+  // to show the unlock prompt, the sign-in gate, or the terminal — so it shows
+  // nothing but a quiet splash. This is what keeps the reload sequence from
+  // flashing the app shell (or the gate) before the unlock screen appears.
+  if (!sessionChecked) {
+    return (
+      <div className="h-full bg-[#09090B] flex flex-col items-center justify-center gap-4">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-800 flex items-center justify-center font-bold text-white text-lg shadow-lg shadow-purple-900/40">
+          K
+        </div>
+        <div className="font-mono text-[12px] text-zinc-500 animate-pulse">kterminal · starting…</div>
+      </div>
+    );
+  }
 
   // No session: the only way in is a wallet signature. The gate shows once
   // the session check has confirmed the visitor is signed out (session null,
