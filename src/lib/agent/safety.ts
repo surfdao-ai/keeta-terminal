@@ -13,6 +13,7 @@ export interface TokenLaunchSpec {
   description: string;
   supply: string;
   decimals: number;
+  logoUri?: string;
 }
 
 export interface PendingTrade {

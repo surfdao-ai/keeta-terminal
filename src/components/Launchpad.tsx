@@ -65,6 +65,34 @@ interface LaunchSpec {
   description: string;
   supply: string;
   decimals: number;
+  logoUri?: string;
+}
+
+/**
+ * Token logo with a graceful fallback: the real image when the URL loads,
+ * otherwise the symbol-initial chip. Used in the "your tokens" list so a
+ * broken URL never renders a dead icon.
+ */
+function TokenLogo({ logoUri, symbol, size = 'w-7 h-7' }: { logoUri?: string; symbol: string; size?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (logoUri && !failed) {
+    return (
+      <img
+        src={logoUri}
+        alt=""
+        className={`${size} rounded bg-[#0d0d10] border border-zinc-800 shrink-0`}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${size} rounded-lg bg-gradient-to-br from-purple-700/30 to-indigo-800/30 border border-purple-900/40 flex items-center justify-center font-mono text-[11px] font-bold text-purple-200 shrink-0`}
+    >
+      {symbol.slice(0, 3)}
+    </div>
+  );
 }
 
 interface QuickBuy {
@@ -128,8 +156,12 @@ export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onMa
   }
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The first poll is deferred so the effect body itself does not set
+    // state synchronously (react-hooks/set-state-in-effect).
+    const t = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   const tokens = data?.tokens ?? [];
@@ -473,6 +505,7 @@ function Launch({
   const [description, setDescription] = useState('');
   const [supply, setSupply] = useState('1000000');
   const [decimals, setDecimals] = useState(18);
+  const [logoUri, setLogoUri] = useState('');
   const [launching, setLaunching] = useState(false);
   const [err, setErr] = useState('');
 
@@ -490,6 +523,7 @@ function Launch({
       description: description.trim(),
       supply,
       decimals,
+      ...(logoUri ? { logoUri: logoUri.trim() } : {}),
     };
     const invalid = validate(spec);
     if (invalid) {
@@ -502,6 +536,8 @@ function Launch({
       setSymbol('');
       setName('');
       setDescription('');
+      setSupply('1000000');
+      setLogoUri('');
       onRefresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -510,13 +546,27 @@ function Launch({
     }
   }
 
-  function validate(spec: { symbol: string; name: string; supply: string; decimals: number }): string | null {
+  function validate(spec: {
+    symbol: string;
+    name: string;
+    supply: string;
+    decimals: number;
+    logoUri?: string;
+  }): string | null {
     if (!/^[A-Za-z0-9]{1,12}$/.test(spec.symbol)) return 'symbol must be 1-12 alphanumeric characters';
     if (!spec.name || spec.name.length > 64) return 'name must be 1-64 characters';
     if (!Number.isInteger(spec.decimals) || spec.decimals < 0 || spec.decimals > 18)
       return 'decimals must be an integer between 0 and 18';
     const s = Number(spec.supply);
     if (!Number.isFinite(s) || s <= 0) return 'supply must be a positive number';
+    if (spec.logoUri) {
+      try {
+        const u = new URL(spec.logoUri);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error();
+      } catch {
+        return 'icon URL must be a valid http(s) URL';
+      }
+    }
     return null;
   }
 
@@ -573,6 +623,15 @@ function Launch({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-zinc-400">Icon / logo URL</span>
+            <input
+              value={logoUri}
+              onChange={(e) => setLogoUri(e.target.value)}
+              placeholder="https://…logo.png (optional)"
+              className="px-3 py-2.5 rounded-lg bg-[#09090B] border border-zinc-700 text-sm focus:outline-none focus:border-purple-600"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
             <span className="text-zinc-400">Total supply</span>
             <input
               type="number"
@@ -624,6 +683,7 @@ function Launch({
                   title="open full details"
                 >
                   <div className="flex items-baseline gap-2">
+                    <TokenLogo logoUri={l.logoUri} symbol={l.symbol} />
                     <span className="font-mono text-[14px] text-zinc-100 group-hover:text-purple-200">
                       {l.symbol}
                     </span>

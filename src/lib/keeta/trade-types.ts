@@ -60,6 +60,8 @@ export interface LaunchRecord {
   supply: string;
   decimals: number;
   at: string;
+  /** Optional logo / icon URL stored in the token's on-chain metadata. */
+  logoUri?: string;
 }
 
 /** One free-read check the preflight runs before the user confirms a trade. */

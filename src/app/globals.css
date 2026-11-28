@@ -63,3 +63,18 @@ select,
 textarea {
   font-size: 16px !important;
 }
+
+/*
+ * Horizontal marquee for the "new token launches" ticker. The track holds its
+ * content twice, so translating -50% lands exactly where it started: a
+ * seamless right-to-left loop. (The track uses per-item margins, not a flex
+ * gap — a gap between the two copies would break the 50% alignment.)
+ */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}

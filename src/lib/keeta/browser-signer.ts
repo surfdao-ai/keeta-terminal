@@ -245,6 +245,8 @@ export interface LaunchSpec {
   description: string;
   supply: string;
   decimals: number;
+  /** Optional logo / icon URL, stored in the token's on-chain metadata. */
+  logoUri?: string;
 }
 
 /**
@@ -281,7 +283,12 @@ export async function signAndPublishTokenLaunch(
       // TextEncoder + toBase64 instead of Buffer: this runs in the browser,
       // where Buffer is not polyfilled.
       metadata: toBase64(
-        new TextEncoder().encode(JSON.stringify({ decimalPlaces: spec.decimals })),
+        new TextEncoder().encode(
+          JSON.stringify({
+            decimalPlaces: spec.decimals,
+            ...(spec.logoUri ? { logoUri: spec.logoUri } : {}),
+          }),
+        ),
       ),
       defaultPermission: new KeetaNet.lib.Permissions(['ACCESS'], []),
     } as never,

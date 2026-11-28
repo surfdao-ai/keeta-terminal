@@ -137,7 +137,14 @@ export async function POST(req: Request) {
     from?: string;
     token?: string;
     amount?: string;
-    launch?: { address: string; symbol: string; name: string; supply: string; decimals: number };
+    launch?: {
+      address: string;
+      symbol: string;
+      name: string;
+      supply: string;
+      decimals: number;
+      logoUri?: string;
+    };
   };
 
   if (body.action === 'quickBuy') {
@@ -174,6 +181,7 @@ export async function POST(req: Request) {
       supply: l.supply ?? '0',
       decimals: Number.isInteger(l.decimals) ? l.decimals : 18,
       at: new Date().toISOString(),
+      ...(l.logoUri ? { logoUri: l.logoUri } : {}),
     });
     return NextResponse.json({ ok: true });
   }

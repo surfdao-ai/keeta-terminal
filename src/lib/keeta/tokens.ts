@@ -15,6 +15,8 @@ export interface TokenLaunchSpec {
   description: string;
   supply: string; // display units
   decimals: number;
+  /** Optional logo / icon URL, stored in the token's on-chain metadata. */
+  logoUri?: string;
 }
 
 export interface TokenLaunchResult {
@@ -71,7 +73,12 @@ export async function launchToken(
     {
       name: spec.symbol,
       description: spec.description || spec.name,
-      metadata: Buffer.from(JSON.stringify({ decimalPlaces: spec.decimals })).toString('base64'),
+      metadata: Buffer.from(
+        JSON.stringify({
+          decimalPlaces: spec.decimals,
+          ...(spec.logoUri ? { logoUri: spec.logoUri } : {}),
+        }),
+      ).toString('base64'),
       defaultPermission: new KeetaNet.lib.Permissions(['ACCESS'], []),
     },
     { account: token.account },
