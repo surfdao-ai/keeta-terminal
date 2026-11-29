@@ -12,7 +12,7 @@ import SignInGate from '@/components/SignInGate';
 import SkillsBrowser from '@/components/SkillsBrowser';
 import Positions from '@/components/Positions';
 import Launchpad from '@/components/Launchpad';
-import LiveRails from '@/components/LiveRails';
+import SwapCard from '@/components/SwapCard';
 import TradeConfirm from '@/components/TradeConfirm';
 import { readVault } from '@/lib/vault';
 import { apiFetch } from '@/lib/client/api';
@@ -864,21 +864,23 @@ export default function Home() {
   }
 
   /**
-   * Trade a live rail from the Trade view: create a pending swap for the exact
-   * quoted direction, then run the normal prepare → confirm → sign flow.
+   * Trade a pair from the Trade view's swap card: create a pending swap for
+   * the exact pair (both sides are token addresses the picker resolved) and
+   * run the normal prepare → confirm → sign flow. Resolves when the confirm
+   * card is raised or a no-liquidity notice shown.
    */
   async function tradeRails(from: string, to: string, amount: number) {
     try {
       const r = await apiFetch('/api/tokens', {
         method: 'POST',
-        json: { action: 'quickBuy', from: `$${from}`, token: `$${to}`, amount: amount.toString() },
+        json: { action: 'quickBuy', from, token: to, amount: amount.toString() },
       });
       const j = (await r.json()) as { tradeId?: string; error?: string };
       if (!r.ok || !j.tradeId) {
         setNotice(`err  ${j.error ?? 'could not start that trade'}`);
         return;
       }
-      // Await the whole prepare (quote fetch) so the row's busy state spans it
+      // Await the whole prepare (quote fetch) so the card's busy state spans it
       // and the result — confirm card or no-liquidity notice — always lands.
       const res = await prepareTrade(j.tradeId, (o) => {
         const out = o as { error?: string } | null;
@@ -887,7 +889,7 @@ export default function Home() {
       if (!res.ok && !res.error) setNotice('could not start that trade');
     } catch (e) {
       // A network/parse failure must not vanish: the button awaits this, so
-      // report it instead of leaving the row looking dead.
+      // report it instead of leaving the card looking dead.
       setNotice(`err  ${(e as Error).message || 'could not start that trade'}`);
     }
   }
@@ -1249,7 +1251,7 @@ export default function Home() {
         {view === 'trade' && (
           <div className="flex-1 overflow-y-auto p-8 max-w-2xl mx-auto w-full">
             <h1 className="text-2xl font-bold mb-4">Trade</h1>
-            <LiveRails onTrade={(from, to, amount) => tradeRails(from, to, amount)} />
+            <SwapCard onSwap={(from, to, amount) => tradeRails(from, to, amount)} />
             <div className="bg-[#141416] border border-zinc-800 rounded-2xl p-5 mb-4">
               <div className="flex items-center justify-between mb-2">
                 <div className="text-xs text-zinc-500 uppercase tracking-wider">Daily cap</div>

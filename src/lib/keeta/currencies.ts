@@ -39,6 +39,28 @@ async function loadCurrencyMap(): Promise<Record<string, string>> {
   return mapPromise;
 }
 
+/** One entry of the currency map, normalized for display/matching. */
+export interface CurrencyEntry {
+  /** The symbol without a leading `$`, upper-cased: `KUSD`, `USD`, `USDC`. */
+  symbol: string;
+  address: string;
+}
+
+/**
+ * The currency map as a list of `{ symbol, address }`, for token search.
+ *
+ * This is where the FX stable pegs (KUSD, KBUSD, KEUR, …) and the bare fiat
+ * references (USD, EUR, …) live — the set `resolveTokenAddress` accepts but
+ * that no search endpoint indexes on its own.
+ */
+export async function currencyEntries(): Promise<CurrencyEntry[]> {
+  const map = await loadCurrencyMap();
+  return Object.entries(map).map(([key, address]) => ({
+    symbol: key.replace(/^\$/, '').toUpperCase(),
+    address,
+  }));
+}
+
 /**
  * Resolve a token reference to its address.
  *
