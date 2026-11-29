@@ -47,6 +47,18 @@ type DiscoverTab = 'top' | 'trending';
 
 const QUICK_BUY_USD = [10, 25, 50, 100];
 
+/**
+ * The KeeSpecs directory mixes real tokens with currency references: bare fiat
+ * (USD, EUR, …), and Keeta's $K / $KB stable pegs (KUSD, KBUSD, …). Those pegs
+ * are the pairs that actually trade — and they already live on the Trade page —
+ * while the fiat codes aren't tokens you buy. Discover shows real tokens only,
+ * so a "buy" here is never drowned in 25 currency rows.
+ */
+const CURRENCY_CODE = /^(K|KB)?(USD|EUR|GBP|JPY|MXN|CAD|AED|HKD|CNY)$/;
+function isRealToken(code: string): boolean {
+  return !CURRENCY_CODE.test(code.toUpperCase());
+}
+
 function shortAddr(a: string): string {
   return a.length > 14 ? `${a.slice(0, 10)}…${a.slice(-4)}` : a;
 }
@@ -113,6 +125,8 @@ interface LaunchpadProps {
   onQuickBuy: (buy: QuickBuy) => void;
   onLaunch: (spec: LaunchSpec) => Promise<void>;
   onManage: (op: import('@/lib/keeta/browser-signer').TokenAdminOp) => Promise<void>;
+  /** Surface an action result as a global notice (e.g. "watching <token>"). */
+  onNotice?: (msg: string) => void;
 }
 
 /**
@@ -121,7 +135,7 @@ interface LaunchpadProps {
  * through the normal propose → confirm → sign flow, so the daily cap still
  * applies and nothing signs without an explicit approval.
  */
-export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onManage }: LaunchpadProps) {
+export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onManage, onNotice }: LaunchpadProps) {
   const [tab, setTab] = useState<'discover' | 'launch'>('discover');
   const [data, setData] = useState<TokensPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -165,10 +179,17 @@ export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onMa
   }, []);
 
   const tokens = data?.tokens ?? [];
+  // Discover shows real tokens only — the KeeSpecs directory also carries the
+  // $K/$KB stable pegs (already on the Trade page) and bare fiat references,
+  // which would drown the real tokens and offer no buy path.
+  const realTokens = tokens.filter((t) => isRealToken(t.code));
+  // The most-traded real token gets a highlight (the "highlight the most
+  // traded" cue); ties keep the higher supply first.
+  const maxSends = realTokens.reduce((m, t) => Math.max(m, t.sends), 0);
 
   function filtered(): TokenRow[] {
     const q = query.trim().toLowerCase();
-    let rows = tokens;
+    let rows = realTokens;
     if (q) {
       rows = rows.filter(
         (t) =>
@@ -243,6 +264,37 @@ export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onMa
     }
   }
 
+  /**
+   * A real path for a token with no live venue yet: arm a liquidity alert
+   * (USDC → this token) through the automations system, so the user is notified
+   * the moment a provider starts quoting it — instead of a dead buy button.
+   */
+  async function watchLiquidity(token: TokenRow) {
+    setBuyingToken(token.token);
+    try {
+      const r = await apiFetch('/api/automations', {
+        method: 'POST',
+        json: {
+          kind: 'liquidity',
+          name: `Liquidity: ${token.code}`,
+          fromToken: 'USDC',
+          toToken: token.token,
+        },
+      });
+      const j = (await r.json()) as { ok?: boolean; error?: string };
+      if (!r.ok || !j.ok) throw new Error(j.error ?? 'could not set the watch');
+      // The watch is stored under automations (which polls on its own); the
+      // notice confirms it's armed. No directory reload needed.
+      onNotice?.(
+        `ok  watching ${token.code} — you'll be notified when a live venue appears`,
+      );
+    } catch (e) {
+      onNotice?.(`err  ${(e as Error).message}`);
+    } finally {
+      setBuyingToken(null);
+    }
+  }
+
   // A single token's full detail + management page replaces the tabs.
   if (detailAddress) {
     return (
@@ -305,13 +357,15 @@ export default function Launchpad({ unlocked, holder, onQuickBuy, onLaunch, onMa
             loading={loading}
             error={loadError}
             rows={filtered()}
-            count={tokens.length}
+            count={realTokens.length}
+            maxSends={maxSends}
             discoverTab={discoverTab}
             setDiscoverTab={setDiscoverTab}
             query={query}
             setQuery={setQuery}
             buyingToken={buyingToken}
             onBuy={quickBuy}
+            onWatch={watchLiquidity}
             getBuySource={liveBuySource}
             onRefresh={() => void load()}
           />
@@ -340,12 +394,14 @@ function Discover({
   error,
   rows,
   count,
+  maxSends,
   discoverTab,
   setDiscoverTab,
   query,
   setQuery,
   buyingToken,
   onBuy,
+  onWatch,
   getBuySource,
   onRefresh,
 }: {
@@ -353,12 +409,14 @@ function Discover({
   error: string;
   rows: TokenRow[];
   count: number;
+  maxSends: number;
   discoverTab: DiscoverTab;
   setDiscoverTab: (t: DiscoverTab) => void;
   query: string;
   setQuery: (q: string) => void;
   buyingToken: string | null;
   onBuy: (token: TokenRow, usd: number) => void;
+  onWatch: (token: TokenRow) => void;
   getBuySource: (token: TokenRow) => RailDirection | null;
   onRefresh: () => void;
 }) {
@@ -405,7 +463,7 @@ function Discover({
             <span>
               {rows.length} of {count} tokens · sorted by {discoverTab === 'top' ? 'supply' : 'activity (sends)'}
             </span>
-            <span>buy with the stable you hold</span>
+            <span>the most traded is highlighted</span>
           </div>
           <div className="space-y-2">
             {rows.map((t) => (
@@ -413,7 +471,9 @@ function Discover({
                 key={t.token}
                 t={t}
                 busy={buyingToken === t.token}
+                hot={maxSends > 0 && t.sends === maxSends}
                 onBuy={onBuy}
+                onWatch={onWatch}
                 buySource={getBuySource(t)}
               />
             ))}
@@ -421,6 +481,10 @@ function Discover({
               <div className="font-mono text-[12px] text-zinc-600 px-1">no tokens match that filter</div>
             )}
           </div>
+          <p className="mt-3 text-[11px] text-zinc-600 px-1">
+            Stablecoin pegs (KUSD, KBUSD, KEUR, …) trade on the <span className="text-zinc-400">Trade</span> page —
+            this list is real tokens only.
+          </p>
         </>
       )}
     </div>
@@ -430,16 +494,27 @@ function Discover({
 function TokenRowCard({
   t,
   busy,
+  hot,
   onBuy,
+  onWatch,
   buySource,
 }: {
   t: TokenRow;
   busy: boolean;
+  /** The most-traded token: a stronger card + a badge so it stands out. */
+  hot: boolean;
   onBuy: (token: TokenRow, usd: number) => void;
+  onWatch: (token: TokenRow) => void;
   buySource: RailDirection | null;
 }) {
   return (
-    <div className="bg-[#141416] border border-zinc-800 rounded-xl p-3">
+    <div
+      className={`rounded-xl p-3 border ${
+        hot
+          ? 'bg-[#181226] border-purple-800/70 ring-1 ring-purple-800/40'
+          : 'bg-[#141416] border-zinc-800'
+      }`}
+    >
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-700/40 to-indigo-800/40 border border-purple-900/40 flex items-center justify-center font-mono text-[13px] font-semibold text-purple-200 shrink-0">
           {t.code.slice(0, 4)}
@@ -448,6 +523,11 @@ function TokenRowCard({
           <div className="flex items-baseline gap-2 min-w-0">
             <span className="font-mono text-[14px] text-zinc-100 truncate">{t.code}</span>
             <span className="text-[12px] text-zinc-500 truncate">{t.name}</span>
+            {hot && (
+              <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-amber-300 bg-amber-950/50 border border-amber-800/50 rounded px-1.5 py-0.5">
+                most traded
+              </span>
+            )}
             {t.balance && (
               <span className="ml-auto shrink-0 font-mono text-[10px] text-emerald-400">
                 you hold {t.balance}
@@ -460,22 +540,43 @@ function TokenRowCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-        {QUICK_BUY_USD.map((usd) => (
+      {buySource ? (
+        // A live venue: buying is real — say exactly what pays for it.
+        <div className="mt-2.5">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 mb-1.5">
+            live · buy with {buySource.from}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {QUICK_BUY_USD.map((usd) => (
+              <button
+                key={usd}
+                disabled={busy}
+                onClick={() => onBuy(t, usd)}
+                className="px-3 py-1.5 rounded-md bg-[#0f1f18] border border-emerald-800/70 hover:border-emerald-500 hover:text-emerald-200 font-mono text-[12px] text-emerald-300 disabled:opacity-40 transition"
+              >
+                ${usd}
+              </button>
+            ))}
+            <span className="ml-auto font-mono text-[10px] text-zinc-600">buy → confirm → sign</span>
+          </div>
+        </div>
+      ) : (
+        // No live venue: don't show dead buy chips — show the state and the
+        // one real action available (watch for liquidity).
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] text-amber-400/90">no live venue yet</span>
           <button
-            key={usd}
             disabled={busy}
-            onClick={() => onBuy(t, usd)}
-            className="px-2.5 py-1 rounded-md bg-[#09090B] border border-zinc-700 hover:border-purple-600 hover:text-purple-200 font-mono text-[12px] text-zinc-300 disabled:opacity-40 transition"
+            onClick={() => onWatch(t)}
+            className="px-3 py-1.5 rounded-md bg-[#09090B] border border-zinc-700 hover:border-purple-600 hover:text-purple-200 font-mono text-[12px] text-zinc-300 disabled:opacity-40 transition"
           >
-            ${usd}
+            {busy ? '…' : 'notify me when it trades'}
           </button>
-        ))}
-        <span className="ml-auto font-mono text-[10px] text-zinc-600">buy → confirm → sign</span>
-        <span className={`font-mono text-[10px] ${buySource ? 'text-emerald-400' : 'text-zinc-600'}`}>
-          {buySource ? `live · with ${buySource.from}` : 'no live venue'}
-        </span>
-      </div>
+          <span className="font-mono text-[10px] text-zinc-600">
+            the watch runs in Automations — you can buy it through chat once quoted
+          </span>
+        </div>
+      )}
     </div>
   );
 }

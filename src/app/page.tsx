@@ -1285,6 +1285,7 @@ export default function Home() {
             onQuickBuy={(buy) => void quickBuy(buy)}
             onLaunch={(spec) => launchToken(spec)}
             onManage={(op) => manageToken(op)}
+            onNotice={(m) => setNotice(m)}
           />
         )}
 
