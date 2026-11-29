@@ -77,7 +77,7 @@ export interface TradeRecord {
   affinity: 'from' | 'to';
   convertedAmount: string;
   provider: string;
-  /** Where the swap settled, in words: "base anchor" or "on-chain". */
+  /** Where the swap settled, in words: "Keeta FX anchor" or "on-chain provider". */
   route?: string;
   exchangeId: string | null;
   createdAt: string;

@@ -206,7 +206,7 @@ if (!prepJson.intent) {
 }
 
 // The fill names its route in words (base anchor vs on-chain).
-check('the fill names its route', prepJson.intent.summary.route === 'base anchor' || prepJson.intent.summary.route === 'on-chain', prepJson.intent.summary.route);
+check('the fill names its route', prepJson.intent.summary.route === 'Keeta FX anchor' || prepJson.intent.summary.route === 'on-chain provider', prepJson.intent.summary.route);
 
 // The browser signs the block locally.
 console.log('\n== sign in the browser ==');

@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 const LINES = [
   '$ portfolio',
   '$ balance — keeta balances of the wallet',
-  '$ trade 10 USDC → KTA (base anchor)',
+  '$ trade 10 USDC → KTA (Keeta FX anchor)',
   '$ automations — DCA, alerts, liquidity pings',
   '$ watchlist — track tokens, get price alerts',
   '$ chat — "quote KTA" or "any other cool things?"',

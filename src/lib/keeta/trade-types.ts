@@ -13,7 +13,7 @@ export interface TradeSummary {
   receive: string;
   provider: string;
   costUsd: number;
-  /** Where the swap settles, in words: "base anchor" or "on-chain". */
+  /** Where the swap settles, in words: "Keeta FX anchor" or "on-chain provider". */
   route: string;
 }
 

@@ -222,7 +222,7 @@ export function buildTools(ctx: ToolContext) {
 
     get_live_rails: tool({
       description:
-        'Which Keeta pairs can actually be traded RIGHT NOW (a provider is issuing a binding quote). Keeta has no DEX; the only live venue is the base anchor, which quotes same-currency $K/$KB stable pegs (e.g. KBUSD→KUSD at ~1:1). Call this before proposing a trade, or when the user asks "what can I trade?". Pairs NOT in this list are not executable — do not propose them.',
+        'Which Keeta pairs can actually be traded RIGHT NOW (a provider is issuing a binding quote). Keeta has no DEX; the only live venue is Keeta’s own FX anchor, which quotes same-currency $K/$KB stable pegs (e.g. KBUSD→KUSD at ~1:1). Call this before proposing a trade, or when the user asks "what can I trade?". Pairs NOT in this list are not executable — do not propose them.',
       inputSchema: z.object({}),
       execute: async () => {
         const rails = await getLiveRails();

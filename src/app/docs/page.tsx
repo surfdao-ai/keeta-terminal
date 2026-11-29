@@ -184,14 +184,14 @@ const SECTIONS: { id: string; title: string; intro?: string; blocks: DocBlock[] 
         label: 'Trade view',
         items: [
           'Enter an amount and tap [swap] to create a trade card for that exact pair.',
-          'The confirm card shows: what you send, what you receive (binding quote), the route (base anchor or on-chain provider), the fee, and how much of your daily cap it uses.',
+          'The confirm card shows: what you send, what you receive (binding quote), the route (Keeta FX anchor or on-chain provider), the fee, and how much of your daily cap it uses.',
           'Tap [ sign and send ] to sign the block in your browser — nothing is sent until you do.',
         ],
       },
       {
         label: 'Live rails (what trades right now)',
         items: [
-          'Keeta has no DEX. The only executable venue right now is the base FX anchor, which quotes same-currency stable pegs: KBUSD↔KUSD, KBEUR↔KEUR, KBJPY↔KJPY, KBMXN↔KMXN, KBCAD↔KCAD, KBAED↔KAED, KBGBP→KGBP (1:1 plus a small fee).',
+          'Keeta has no DEX. The only executable venue right now is Keeta’s own FX anchor, which quotes same-currency stable pegs: KBUSD↔KUSD, KBEUR↔KEUR, KBJPY↔KJPY, KBMXN↔KMXN, KBCAD↔KCAD, KBAED↔KAED, KBGBP→KGBP (1:1 plus a small fee).',
           'The Trade view shows which of these are quoting right now, each row with the exact rate and fee, and a one-tap trade button.',
           'KTA, USDC, and community tokens have no executable venue today — an estimate is a mark, not a trade. The agent will tell you plainly if you ask for a pair with no venue.',
           'AlpacaDEX (a community exchange) is watched when it has 24-hour volume; the terminal will surface it when pools appear.',
@@ -293,7 +293,7 @@ const SECTIONS: { id: string; title: string; intro?: string; blocks: DocBlock[] 
       {
         label: 'What trades right now',
         items: [
-          'Keeta has no DEX. The base FX anchor quotes same-currency stable pegs only:',
+          'Keeta has no DEX. Keeta’s own FX anchor quotes same-currency stable pegs only:',
           'KBUSD↔KUSD · KBEUR↔KEUR · KBJPY↔KJPY · KBMXN↔KMXN · KBCAD↔KCAD · KBAED↔KAED · KBGBP→KGBP',
           'Each is roughly 1:1 plus a small fee (about 0.1%).',
           'KTA, USDC, EURC, cbBTC, and community tokens are not in any anchor pair — they have no executable venue today.',

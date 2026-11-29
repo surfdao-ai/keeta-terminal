@@ -62,8 +62,8 @@ check(
 console.log('== route classification ==');
 check('anchor id -> anchor', routeKind(ANCHOR) === 'anchor');
 check('other id -> onchain', routeKind(ONCHAIN) === 'onchain');
-check('anchor label', routeLabel(routeKind(ANCHOR)) === 'base anchor');
-check('onchain label', routeLabel(routeKind(ONCHAIN)) === 'on-chain');
+check('anchor label', routeLabel(routeKind(ANCHOR)) === 'Keeta FX anchor');
+check('onchain label', routeLabel(routeKind(ONCHAIN)) === 'on-chain provider');
 
 /* ------------------------------------------------------------------ *
  * 3. Live: a real quote carries a human route
@@ -164,10 +164,10 @@ if (canSeed) {
   const j = await prep.json();
   const route = j.intent?.summary?.route;
   check('prepare returned an intent', Boolean(j.intent), j.error ?? '');
-  check('the intent names a route', route === 'base anchor' || route === 'on-chain', String(route));
-  // Today the only live provider is the base anchor, so expect it — but do not
+  check('the intent names a route', route === 'Keeta FX anchor' || route === 'on-chain provider', String(route));
+  // Today the only live provider is Keeta's FX anchor, so expect it — but do not
   // hard-fail if a second provider starts quoting.
-  if (route === 'base anchor') check('the live fill is via the base anchor', true, route);
+  if (route === 'Keeta FX anchor') check('the live fill is via the Keeta FX anchor', true, route);
 }
 
 console.log('== live: a non-fillable pair is graceful ==');

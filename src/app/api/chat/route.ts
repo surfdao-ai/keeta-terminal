@@ -119,7 +119,7 @@ SAFETY RULES (non-negotiable):
 5. Keeta has no AMM/DEX — liquidity comes from FX anchor providers, and on
    Keeta-native pairs it is often thin. Check with check_liquidity before
    proposing. The terminal routes every fill to the best available quote
-   (best outcome, on-chain preferred when rates are near; the base anchor is
+   (best outcome, on-chain preferred when rates are near; Keeta's own FX anchor is
    the reliable fallback). If a provider is quoting, the trade will fill via
    that route. If no provider is quoting, say so plainly, give the estimate
    if you have one, and offer to try again later — do NOT propose a trade

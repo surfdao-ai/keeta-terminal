@@ -21,8 +21,13 @@ interface Rails {
 }
 
 interface LiveRailsProps {
-  /** Fire the normal quickBuy → prepare → confirm → sign flow for a direction. */
-  onTrade: (from: string, to: string, amount: number) => void;
+  /**
+   * Fire the normal quickBuy → prepare → confirm → sign flow for a direction.
+   * Resolves when the confirm card is raised (or a no-liquidity notice shown),
+   * so the row's busy state spans the real quote fetch instead of clearing
+   * instantly — that is what made the button feel dead.
+   */
+  onTrade: (from: string, to: string, amount: number) => Promise<void> | void;
 }
 
 /**
@@ -59,7 +64,11 @@ export default function LiveRails({ onTrade }: LiveRailsProps) {
     if (!Number.isFinite(n) || n <= 0) return;
     setBusy(`${d.from}>${d.to}`);
     try {
-      onTrade(d.from, d.to, n);
+      // Await the real work (quote fetch → confirm card / no-liquidity notice)
+      // so the button visibly stays busy; the parent surfaces the outcome.
+      await onTrade(d.from, d.to, n);
+    } catch {
+      // The parent already reports the error as a notice; nothing to add.
     } finally {
       setBusy(null);
     }
@@ -88,46 +97,56 @@ export default function LiveRails({ onTrade }: LiveRailsProps) {
 
       {!loading && live.length > 0 && (
         <div className="mt-4 space-y-2">
-          {live.map((d) => (
-            <div
-              key={`${d.from}>${d.to}`}
-              className="flex items-center gap-3 bg-[#0d0d10] border border-zinc-800 rounded-lg px-3 py-2"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" title="live binding quote" />
-              <div className="min-w-0 flex-1">
-                <div className="font-mono text-[13px] text-zinc-100">
-                  {d.from} <span className="text-zinc-600">→</span> {d.to}
+          {live.map((d) => {
+            const isBusy = busy === `${d.from}>${d.to}`;
+            return (
+              <div
+                key={`${d.from}>${d.to}`}
+                className="bg-[#0d0d10] border border-zinc-800 rounded-lg px-3 py-2.5"
+              >
+                {/* The pair and its live rate: the thing the trade acts on. */}
+                <div className="flex items-center gap-2.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" title="live binding quote" />
+                  <span className="font-mono text-[14px] text-zinc-100 shrink-0">
+                    {d.from} <span className="text-zinc-600">→</span> {d.to}
+                  </span>
+                  <span className="ml-auto font-mono text-[10px] text-zinc-500 truncate">
+                    {d.rate ? `${d.rate} ${d.to}/1 ${d.from}` : ''}
+                    {d.fee ? ` · fee ${d.fee} ${d.from}` : ''}
+                  </span>
                 </div>
-                <div className="font-mono text-[10px] text-zinc-500">
-                  {d.rate ? `${d.rate} ${d.to}/1 ${d.from}` : ''}
-                  {d.fee ? ` · fee ${d.fee} ${d.from}` : ''}
+                {/* The trade action for that exact pair. */}
+                <div className="mt-2 flex items-center gap-2 pl-4">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="amount"
+                    aria-label={`amount in ${d.from}`}
+                    className="w-24 px-2 py-1.5 rounded-md bg-[#09090B] border border-zinc-700 font-mono text-[12px] text-right focus:outline-none focus:border-purple-600"
+                  />
+                  <span className="font-mono text-[11px] text-zinc-400">{d.from}</span>
+                  <button
+                    disabled={isBusy}
+                    onClick={() => void trade(d)}
+                    className="ml-auto min-w-[72px] px-3 py-1.5 font-mono text-[12px] rounded-md bg-[#4C1D95] hover:bg-purple-700 disabled:opacity-60 text-white transition"
+                  >
+                    {isBusy ? 'starting…' : 'trade'}
+                  </button>
                 </div>
               </div>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                aria-label={`amount in ${d.from}`}
-                className="w-20 px-2 py-1 rounded-md bg-[#09090B] border border-zinc-700 font-mono text-[12px] text-right focus:outline-none focus:border-purple-600"
-              />
-              <button
-                disabled={busy === `${d.from}>${d.to}`}
-                onClick={() => void trade(d)}
-                className="px-2.5 py-1 font-mono text-[12px] rounded-md bg-[#4C1D95] hover:bg-purple-700 disabled:opacity-50 text-white"
-              >
-                {busy === `${d.from}>${d.to}` ? '…' : 'trade'}
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {!loading && (
         <p className="mt-3 text-[11px] text-zinc-600">
-          Keeta has no DEX — only these have a live binding quote. Tapping trade runs the usual
-          confirm-and-sign step, so the daily cap still applies.
+          Keeta has no DEX — fills settle via Keeta&rsquo;s own FX anchor (the live rails) or an
+          on-chain provider; the confirm card names the exact route. Tapping trade starts the
+          usual confirm-and-sign step, so the daily cap still applies.
         </p>
       )}
     </div>

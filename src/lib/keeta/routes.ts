@@ -18,7 +18,13 @@ export function routeKind(providerId: string): RouteKind {
   return providerId === BASE_ANCHOR_PROVIDER ? 'anchor' : 'onchain';
 }
 
-/** The short, human label for a route — for the confirmation card and chat. */
+/**
+ * The short, human label for a route — for the confirmation card and chat.
+ *
+ * "Keeta FX anchor" (not "base anchor"): the anchor is Keeta's own venue, and
+ * that is what the user needs to see on the confirm card — the fill is on
+ * Keeta, not a third-party DEX.
+ */
 export function routeLabel(kind: RouteKind): string {
-  return kind === 'anchor' ? 'base anchor' : 'on-chain';
+  return kind === 'anchor' ? 'Keeta FX anchor' : 'on-chain provider';
 }

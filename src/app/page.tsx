@@ -759,13 +759,20 @@ export default function Home() {
   /**
    * Step 1 of approving a trade: ask the server to prepare it. The server
    * returns an intent (no key involved) which we show to the user.
+   *
+   * Resolves with the outcome so callers can await the whole prepare (the
+   * live quote fetch) — the Trade view's busy state spans it, which is what
+   * makes the button feel responsive instead of dead.
    */
-  async function prepareTrade(tradeId: string, setter: (r: unknown) => void) {
+  async function prepareTrade(
+    tradeId: string,
+    setter: (r: unknown) => void,
+  ): Promise<{ ok: boolean; error?: string }> {
     const r = await apiFetch('/api/trades/prepare', { method: 'POST', json: { tradeId } });
     const j = await r.json();
     if (!r.ok) {
       setter(j);
-      return;
+      return { ok: false, error: (j as { error?: string }).error };
     }
     // The market has no live liquidity for the pair: no intent to sign, so
     // report the graceful state (with the estimate) instead of a trade card.
@@ -773,9 +780,10 @@ export default function Home() {
       setTradeIntent(null);
       setNotice(`${j.error ?? 'No live liquidity right now.'}`);
       setter({ noLiquidity: true, error: j.error });
-      return;
+      return { ok: false, error: j.error };
     }
     setTradeIntent(j.intent as TradeIntent);
+    return { ok: true };
   }
 
   /**
@@ -860,19 +868,28 @@ export default function Home() {
    * quoted direction, then run the normal prepare → confirm → sign flow.
    */
   async function tradeRails(from: string, to: string, amount: number) {
-    const r = await apiFetch('/api/tokens', {
-      method: 'POST',
-      json: { action: 'quickBuy', from: `$${from}`, token: `$${to}`, amount: amount.toString() },
-    });
-    const j = (await r.json()) as { tradeId?: string; error?: string };
-    if (!r.ok || !j.tradeId) {
-      setNotice(`err  ${j.error ?? 'could not start that trade'}`);
-      return;
+    try {
+      const r = await apiFetch('/api/tokens', {
+        method: 'POST',
+        json: { action: 'quickBuy', from: `$${from}`, token: `$${to}`, amount: amount.toString() },
+      });
+      const j = (await r.json()) as { tradeId?: string; error?: string };
+      if (!r.ok || !j.tradeId) {
+        setNotice(`err  ${j.error ?? 'could not start that trade'}`);
+        return;
+      }
+      // Await the whole prepare (quote fetch) so the row's busy state spans it
+      // and the result — confirm card or no-liquidity notice — always lands.
+      const res = await prepareTrade(j.tradeId, (o) => {
+        const out = o as { error?: string } | null;
+        if (out?.error) setNotice(`err  ${out.error}`);
+      });
+      if (!res.ok && !res.error) setNotice('could not start that trade');
+    } catch (e) {
+      // A network/parse failure must not vanish: the button awaits this, so
+      // report it instead of leaving the row looking dead.
+      setNotice(`err  ${(e as Error).message || 'could not start that trade'}`);
     }
-    void prepareTrade(j.tradeId, (res) => {
-      const o = res as { error?: string } | null;
-      if (o?.error) setNotice(`err  ${o.error}`);
-    });
   }
 
   /**
@@ -882,22 +899,25 @@ export default function Home() {
    * confirm card shows the exact swap before anything is signed.
    */
   async function quickBuy(buy: { token: string; from: string; amount: number; usd: number }) {
-    const r = await apiFetch('/api/tokens', {
-      method: 'POST',
-      json: { action: 'quickBuy', from: buy.from, token: buy.token, amount: buy.amount.toString() },
-    });
-    const j = (await r.json()) as { tradeId?: string; error?: string };
-    if (!r.ok || !j.tradeId) {
-      setNotice(`err  ${j.error ?? 'could not start that buy'}`);
-      return;
+    try {
+      const r = await apiFetch('/api/tokens', {
+        method: 'POST',
+        json: { action: 'quickBuy', from: buy.from, token: buy.token, amount: buy.amount.toString() },
+      });
+      const j = (await r.json()) as { tradeId?: string; error?: string };
+      if (!r.ok || !j.tradeId) {
+        setNotice(`err  ${j.error ?? 'could not start that buy'}`);
+        return;
+      }
+      // Await the prepare so the buyer's busy state spans the quote fetch and
+      // the confirm card (or no-liquidity notice) always lands.
+      await prepareTrade(j.tradeId, (res) => {
+        const o = res as { error?: string } | null;
+        if (o?.error) setNotice(`err  ${o.error}`);
+      });
+    } catch (e) {
+      setNotice(`err  ${(e as Error).message || 'could not start that buy'}`);
     }
-    // prepareTrade raises the confirm card (or the no-liquidity notice). The
-    // setter surfaces a hard prepare error as a notice — the buyer is on the
-    // Launchpad, not in a chat card.
-    void prepareTrade(j.tradeId, (res) => {
-      const o = res as { error?: string } | null;
-      if (o?.error) setNotice(`err  ${o.error}`);
-    });
   }
 
   /**
@@ -1229,7 +1249,7 @@ export default function Home() {
         {view === 'trade' && (
           <div className="flex-1 overflow-y-auto p-8 max-w-2xl mx-auto w-full">
             <h1 className="text-2xl font-bold mb-4">Trade</h1>
-            <LiveRails onTrade={(from, to, amount) => void tradeRails(from, to, amount)} />
+            <LiveRails onTrade={(from, to, amount) => tradeRails(from, to, amount)} />
             <div className="bg-[#141416] border border-zinc-800 rounded-2xl p-5 mb-4">
               <div className="flex items-center justify-between mb-2">
                 <div className="text-xs text-zinc-500 uppercase tracking-wider">Daily cap</div>

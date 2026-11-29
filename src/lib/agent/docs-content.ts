@@ -43,8 +43,8 @@ LAUNCHPAD
 - Launch tab: issue a native Keeta token (symbol 1–12 alphanumeric, name, description, supply, decimals). Your wallet becomes owner. Supply is minted to the token's own treasury (its on-chain address), not your wallet — move it out with a send if you want.
 
 TRADE / SWAPS
-- Trade view: enter an amount and tap [swap] for that pair. The confirm card shows send amount, receive amount (binding quote), route (base anchor or on-chain provider), fee, daily cap impact. Tap [sign and send] to sign in your browser.
-- Live rails: Keeta has no DEX. The only executable venue right now is the base FX anchor, quoting same-currency stable pegs — KBUSD↔KUSD, KBEUR↔KEUR, KBJPY↔KJPY, KBMXN↔KMXN, KBCAD↔KCAD, KBAED↔KAED, KBGBP→KGBP — roughly 1:1 plus a small fee (~0.1%). KTA, USDC, EURC, cbBTC and community tokens have NO executable venue today; an estimate is a mark, not a trade.
+- Trade view: enter an amount and tap [trade] for that pair. The confirm card shows send amount, receive amount (binding quote), route (Keeta FX anchor or on-chain provider), fee, daily cap impact. Tap [sign and send] to sign in your browser.
+- Live rails: Keeta has no DEX. The only executable venue right now is Keeta's own FX anchor, quoting same-currency stable pegs — KBUSD↔KUSD, KBEUR↔KEUR, KBJPY↔KJPY, KBMXN↔KMXN, KBCAD↔KCAD, KBAED↔KAED, KBGBP→KGBP — roughly 1:1 plus a small fee (~0.1%). KTA, USDC, EURC, cbBTC and community tokens have NO executable venue today; an estimate is a mark, not a trade.
 - Cap: hard USD limit per UTC day, enforced in code before anything is signed. Only settled swaps count; a pending (accepted-but-not-settled) swap is not charged until it settles. Set the limit in Settings.
 
 TOKEN DETAIL & MANAGEMENT
